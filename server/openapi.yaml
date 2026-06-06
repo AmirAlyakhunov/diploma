@@ -1,0 +1,390 @@
+openapi: 3.0.3
+info:
+  title: App Search API
+  version: 1.0.0
+  description: OpenAPI specification for the server API used by the diploma project.
+servers:
+  - url: http://localhost:3000
+paths:
+  /apps:
+    get:
+      summary: Get list of apps
+      parameters:
+        - in: query
+          name: platform
+          schema:
+            type: string
+          description: platform slug to filter by
+        - in: query
+          name: category
+          schema:
+            type: string
+          description: category slug to filter by
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: List of apps
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AppSummary'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /apps/{id}:
+    get:
+      summary: Get app details
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: App detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppDetail'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /apps/{id}/screenshots:
+    get:
+      summary: Get screenshots for an app
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Array of screenshots
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Screenshot'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /platforms:
+    get:
+      summary: List platforms
+      responses:
+        '200':
+          description: Array of platforms
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Platform'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /categories:
+    get:
+      summary: List categories
+      responses:
+        '200':
+          description: Array of categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Category'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /search/image:
+    post:
+      summary: Image-based search
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                image:
+                  type: string
+                  format: binary
+                visual_weight:
+                  type: number
+                  format: float
+                text_weight:
+                  type: number
+                  format: float
+      responses:
+        '200':
+          description: Array of matching screenshots with similarity scores
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ScreenshotWithSimilarity'
+        '400':
+          description: Bad request (e.g., missing image)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /search/text:
+    post:
+      summary: Text-based search
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                query:
+                  type: string
+                limit:
+                  type: integer
+                  default: 20
+                offset:
+                  type: integer
+                  default: 0
+                visual_weight:
+                  type: number
+                text_weight:
+                  type: number
+                similarity_threshold:
+                  type: number
+                  default: 0.45
+              required:
+                - query
+      responses:
+        '200':
+          description: Search results with pagination info
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ScreenshotWithSimilarity'
+                  total:
+                    type: integer
+                  hasMore:
+                    type: boolean
+        '400':
+          description: Bad request (e.g., missing query)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /search/apps:
+    get:
+      summary: Search apps by name or description
+      parameters:
+        - in: query
+          name: query
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: Array of apps matching query
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AppSearchResult'
+        '400':
+          description: Bad request (missing query)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  responses:
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+
+    AppSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        logo_url:
+          type: string
+          format: uri
+        screenshots:
+          type: array
+          items:
+            type: object
+            properties:
+              image_url:
+                type: string
+                format: uri
+        app_platforms:
+          type: array
+          items:
+            type: object
+            properties:
+              platforms:
+                type: object
+                properties:
+                  slug:
+                    type: string
+        app_categories:
+          type: array
+          items:
+            type: object
+            properties:
+              categories:
+                type: object
+                properties:
+                  slug:
+                    type: string
+                  label:
+                    type: string
+
+    AppDetail:
+      allOf:
+        - $ref: '#/components/schemas/AppSummary'
+        - type: object
+          properties:
+            website_url:
+              type: string
+              format: uri
+            app_platforms:
+              type: array
+              items:
+                type: object
+                properties:
+                  platforms:
+                    type: object
+                    properties:
+                      slug:
+                        type: string
+                      label:
+                        type: string
+            app_categories:
+              type: array
+              items:
+                type: object
+                properties:
+                  categories:
+                    type: object
+                    properties:
+                      slug:
+                        type: string
+                      label:
+                        type: string
+            screenshots:
+              type: array
+              items:
+                $ref: '#/components/schemas/Screenshot'
+
+    Screenshot:
+      type: object
+      properties:
+        id:
+          type: string
+        image_url:
+          type: string
+          format: uri
+        sort_order:
+          type: integer
+        uploaded_at:
+          type: string
+          format: date-time
+        app_id:
+          type: string
+        apps:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            logo_url:
+              type: string
+            description:
+              type: string
+        screenshot_embeddings:
+          type: array
+          items:
+            type: object
+            properties:
+              ocr_text:
+                type: string
+
+    ScreenshotWithSimilarity:
+      allOf:
+        - $ref: '#/components/schemas/Screenshot'
+        - type: object
+          properties:
+            similarity:
+              type: number
+            visual_similarity:
+              type: number
+            text_similarity:
+              type: number
+            ocr_text:
+              type: string
+
+    AppSearchResult:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        logo_url:
+          type: string
